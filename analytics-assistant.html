@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Analytics Assistant</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/recharts/2.5.0/Recharts.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#080d14;color:#e2e8f0;font-family:'Segoe UI',system-ui,sans-serif;height:100vh;overflow:hidden}
+  ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:2px}
+  @keyframes pulse{0%,100%{transform:scale(1);opacity:.6}50%{transform:scale(1.3);opacity:1}}
+  @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  input::placeholder{color:#334155}
+  input:focus{outline:none}
+  button:hover{opacity:.85}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect } = React;
+const { BarChart, Bar, LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } = Recharts;
+
+const COLORS = ["#00d4aa","#f59e0b","#6366f1","#f43f5e","#10b981","#3b82f6"];
+
+const SAMPLE_DATA = {
+  marketing: {
+    campaigns: [
+      { name:"Google Search", spend:18400, leads:312, conversions:47, cpl:59, roas:4.1, status:"active" },
+      { name:"Facebook Retarget", spend:9200, leads:198, conversions:38, cpl:46, roas:5.6, status:"active" },
+      { name:"Email — Loyalty", spend:1200, leads:89, conversions:22, cpl:13, roas:12.1, status:"active" },
+      { name:"YouTube Pre-roll", spend:6800, leads:94, conversions:11, cpl:72, roas:2.2, status:"paused" },
+      { name:"LinkedIn B2B", spend:4500, leads:41, conversions:9, cpl:110, roas:1.8, status:"active" },
+      { name:"SMS Blast", spend:800, leads:67, conversions:18, cpl:12, roas:9.4, status:"active" },
+    ],
+    monthly: [
+      { month:"Sep", spend:28000, leads:410, conversions:62 },
+      { month:"Oct", spend:31000, leads:488, conversions:79 },
+      { month:"Nov", spend:35000, leads:521, conversions:91 },
+      { month:"Dec", spend:29000, leads:390, conversions:68 },
+      { month:"Jan", spend:33000, leads:512, conversions:84 },
+      { month:"Feb", spend:40900, leads:801, conversions:145 },
+    ],
+  },
+  website: {
+    traffic: [
+      { week:"W1 Jan", sessions:12400, bounce:52, avgTime:2.1 },
+      { week:"W2 Jan", sessions:13100, bounce:49, avgTime:2.4 },
+      { week:"W3 Jan", sessions:11900, bounce:55, avgTime:1.9 },
+      { week:"W4 Jan", sessions:14200, bounce:47, avgTime:2.6 },
+      { week:"W1 Feb", sessions:15800, bounce:44, avgTime:2.8 },
+      { week:"W2 Feb", sessions:18200, bounce:41, avgTime:3.1 },
+    ],
+    topPages: [
+      { page:"/inventory/suv", views:18400, convRate:1.7 },
+      { page:"/specials", views:14200, convRate:2.0 },
+      { page:"/trade-in", views:9800, convRate:2.0 },
+      { page:"/financing", views:8100, convRate:1.8 },
+      { page:"/inventory/sedan", views:7400, convRate:1.3 },
+    ],
+    sources: [
+      { name:"Organic Search", value:38 },
+      { name:"Paid Search", value:29 },
+      { name:"Direct", value:16 },
+      { name:"Social", value:11 },
+      { name:"Email", value:6 },
+    ],
+  },
+  sales: {
+    pipeline: [
+      { stage:"New Lead", count:801 },
+      { stage:"Contacted", count:512 },
+      { stage:"Qualified", count:298 },
+      { stage:"Demo/Visit", count:145 },
+      { stage:"Negotiation", count:67 },
+      { stage:"Closed Won", count:38 },
+    ],
+    reps: [
+      { name:"Sarah K.", leads:142, closed:12, revenue:368400, convRate:8.5 },
+      { name:"James M.", leads:118, closed:9, revenue:281700, convRate:7.6 },
+      { name:"Priya R.", leads:201, closed:18, revenue:571200, convRate:9.0 },
+      { name:"Tom D.", leads:97, closed:6, revenue:183600, convRate:6.2 },
+      { name:"Ana L.", leads:158, closed:15, revenue:459000, convRate:9.5 },
+    ],
+    monthly: [
+      { month:"Sep", closed:24, revenue:720000 },
+      { month:"Oct", closed:31, revenue:943000 },
+      { month:"Nov", closed:28, revenue:856000 },
+      { month:"Dec", closed:19, revenue:574000 },
+      { month:"Jan", closed:34, revenue:1040000 },
+      { month:"Feb", closed:38, revenue:1140000 },
+    ],
+  },
+};
+
+const QUICK_PROMPTS = {
+  "📣 Marketing": ["Which campaign has the best ROI?","Where are we wasting budget?","Compare cost per lead across channels","Why did conversions spike in February?"],
+  "🌐 Website": ["What are our top converting pages?","Is traffic quality improving?","Break down traffic by source","Which pages need optimization?"],
+  "💼 Sales": ["Who is the top performing rep?","Where are leads dropping out of the funnel?","Show me monthly revenue trend","What's our lead-to-close rate?"],
+  "🔍 Cross-channel": ["Give me a full performance summary","Where should I invest more budget?","What's our biggest growth opportunity?"],
+};
+
+function ChartBlock({chart}) {
+  if (!chart) return null;
+  const {type, data, xKey, yKeys, title} = chart;
+  if (!data?.length || !xKey || !yKeys?.length) return null;
+  return (
+    <div style={{margin:"14px 0",background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:12,padding:"14px 8px 8px",animation:"fadein 0.4s ease"}}>
+      {title && <p style={{color:"#64748b",fontSize:11,fontFamily:"monospace",textTransform:"uppercase",letterSpacing:1,margin:"0 0 10px 12px"}}>{title}</p>}
+      <ResponsiveContainer width="100%" height={200}>
+        {type==="bar" ? (
+          <BarChart data={data} margin={{left:-10,right:10}}>
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)"/>
+            <XAxis dataKey={xKey} tick={{fill:"#64748b",fontSize:11}} axisLine={false} tickLine={false}/>
+            <YAxis tick={{fill:"#64748b",fontSize:11}} axisLine={false} tickLine={false}/>
+            <Tooltip contentStyle={{background:"#0f172a",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,fontSize:12}}/>
+            {yKeys.map((k,i)=><Bar key={k} dataKey={k} fill={COLORS[i%COLORS.length]} radius={[4,4,0,0]}/>)}
+          </BarChart>
+        ) : type==="line" ? (
+          <LineChart data={data} margin={{left:-10,right:10}}>
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)"/>
+            <XAxis dataKey={xKey} tick={{fill:"#64748b",fontSize:11}} axisLine={false} tickLine={false}/>
+            <YAxis tick={{fill:"#64748b",fontSize:11}} axisLine={false} tickLine={false}/>
+            <Tooltip contentStyle={{background:"#0f172a",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,fontSize:12}}/>
+            {yKeys.map((k,i)=><Line key={k} type="monotone" dataKey={k} stroke={COLORS[i%COLORS.length]} strokeWidth={2} dot={false}/>)}
+          </LineChart>
+        ) : type==="area" ? (
+          <AreaChart data={data} margin={{left:-10,right:10}}>
+            <defs>{yKeys.map((k,i)=><linearGradient key={k} id={`g${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor={COLORS[i%COLORS.length]} stopOpacity={0.3}/><stop offset="95%" stopColor={COLORS[i%COLORS.length]} stopOpacity={0}/></linearGradient>)}</defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)"/>
+            <XAxis dataKey={xKey} tick={{fill:"#64748b",fontSize:11}} axisLine={false} tickLine={false}/>
+            <YAxis tick={{fill:"#64748b",fontSize:11}} axisLine={false} tickLine={false}/>
+            <Tooltip contentStyle={{background:"#0f172a",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,fontSize:12}}/>
+            {yKeys.map((k,i)=><Area key={k} type="monotone" dataKey={k} stroke={COLORS[i%COLORS.length]} strokeWidth={2} fill={`url(#g${i})`}/>)}
+          </AreaChart>
+        ) : type==="pie" ? (
+          <PieChart>
+            <Pie data={data} dataKey={yKeys[0]} nameKey={xKey} cx="50%" cy="50%" outerRadius={80}>
+              {data.map((_,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
+            </Pie>
+            <Tooltip contentStyle={{background:"#0f172a",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,fontSize:12}}/>
+          </PieChart>
+        ) : null}
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function TableBlock({table}) {
+  if (!table?.rows?.length) return null;
+  return (
+    <div style={{margin:"14px 0",overflowX:"auto",animation:"fadein 0.4s ease"}}>
+      <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
+        <thead>
+          <tr>{table.headers.map(h=><th key={h} style={{padding:"8px 12px",textAlign:"left",color:"#64748b",fontFamily:"monospace",fontSize:11,fontWeight:400,letterSpacing:.5,textTransform:"uppercase",borderBottom:"1px solid rgba(255,255,255,0.08)"}}>{h}</th>)}</tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row,i)=>(
+            <tr key={i} style={{borderBottom:"1px solid rgba(255,255,255,0.04)"}}>
+              {row.map((cell,j)=><td key={j} style={{padding:"9px 12px",color:j===0?"#e2e8f0":"#94a3b8"}}>{cell}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function InsightBlock({insights}) {
+  if (!insights?.length) return null;
+  const icons = ["↑","↓","→","★","⚠","✓"];
+  const colors = ["#00d4aa","#f43f5e","#f59e0b","#6366f1","#f59e0b","#10b981"];
+  return (
+    <div style={{margin:"14px 0",display:"flex",flexDirection:"column",gap:8,animation:"fadein 0.4s ease"}}>
+      {insights.map((ins,i)=>(
+        <div key={i} style={{display:"flex",alignItems:"flex-start",gap:10,padding:"10px 14px",background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:8,borderLeft:`3px solid ${colors[i%colors.length]}`}}>
+          <span style={{color:colors[i%colors.length],fontSize:14,fontWeight:700,minWidth:16,marginTop:1}}>{icons[i%icons.length]}</span>
+          <span style={{color:"#cbd5e1",fontSize:13,lineHeight:1.5}}>{ins}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AssistantMessage({msg}) {
+  const {summary, chart, table, insights, raw} = msg.parsed || {};
+  return (
+    <div style={{display:"flex",gap:12,marginBottom:24,animation:"fadein 0.3s ease"}}>
+      <div style={{width:30,height:30,borderRadius:"50%",background:"linear-gradient(135deg,#00d4aa,#6366f1)",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,marginTop:2}}>✦</div>
+      <div style={{flex:1,minWidth:0}}>
+        {summary && <p style={{color:"#e2e8f0",fontSize:14,lineHeight:1.7,margin:"4px 0 0"}}>{summary}</p>}
+        {chart && <ChartBlock chart={chart}/>}
+        {table && <TableBlock table={table}/>}
+        {insights?.length > 0 && <InsightBlock insights={insights}/>}
+        {!summary && !chart && !table && !insights && <p style={{color:"#94a3b8",fontSize:14,lineHeight:1.7,margin:"4px 0 0",fontStyle:"italic"}}>{raw}</p>}
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [messages, setMessages] = useState([{
+    role:"assistant", content:"",
+    parsed:{
+      summary:"Hey — I'm your analytics assistant. I have access to your marketing campaigns, website traffic, and sales pipeline data. Ask me anything or pick a quick prompt below.",
+      insights:[
+        "February was your strongest month — 145 conversions and $1.14M in closed revenue.",
+        "Email campaigns have the best ROAS at 12.1× — significantly underinvested vs paid search.",
+        "Lead-to-close rate is 4.7% — above the industry average of ~3%.",
+      ],
+    },
+  }]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [activeCategory, setActiveCategory] = useState("📣 Marketing");
+  const bottomRef = useRef(null);
+
+  useEffect(()=>{ bottomRef.current?.scrollIntoView({behavior:"smooth"}); },[messages,loading]);
+
+  async function ask(question) {
+    if (!question.trim() || loading) return;
+    setMessages(prev=>[...prev,{role:"user",content:question}]);
+    setInput("");
+    setLoading(true);
+    try {
+      const systemPrompt = `You are an internal analytics assistant. You have access to this business data:\n\n${JSON.stringify(SAMPLE_DATA,null,2)}\n\nRespond ONLY with a valid JSON object (no markdown, no backticks, no extra text) with this exact structure:\n{"summary":"2-3 sentence plain english answer","chart":{"type":"bar|line|area|pie","title":"chart title","data":[...],"xKey":"fieldName","yKeys":["field1"]},"table":{"headers":["Col1","Col2"],"rows":[["val","val"]]},"insights":["insight 1","insight 2","insight 3"]}\n\nRules: always include summary and 2-4 insights. Include chart for trends/comparisons. Include table for rankings. Format numbers nicely ($1.14M, 4.7%). Return ONLY the JSON.`;
+      const res = await fetch("https://api.anthropic.com/v1/messages",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,system:systemPrompt,messages:[{role:"user",content:question}]}),
+      });
+      const data = await res.json();
+      const text = data.content?.[0]?.text || "";
+      let parsed = null;
+      try { parsed = JSON.parse(text.replace(/```json|```/g,"").trim()); } catch {}
+      setMessages(prev=>[...prev,{role:"assistant",content:text,parsed,raw:text}]);
+    } catch {
+      setMessages(prev=>[...prev,{role:"assistant",content:"",parsed:null,raw:"Something went wrong. Please try again."}]);
+    }
+    setLoading(false);
+  }
+
+  return (
+    <div style={{display:"flex",height:"100vh",background:"#080d14",overflow:"hidden"}}>
+      {/* Sidebar */}
+      <div style={{width:230,flexShrink:0,background:"#0d1520",borderRight:"1px solid rgba(255,255,255,0.06)",display:"flex",flexDirection:"column"}}>
+        <div style={{padding:"18px 16px 12px"}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:3}}>
+            <div style={{width:22,height:22,background:"linear-gradient(135deg,#00d4aa,#6366f1)",borderRadius:6,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11}}>✦</div>
+            <span style={{fontWeight:600,fontSize:14,color:"#f1f5f9"}}>Analyst AI</span>
+          </div>
+          <p style={{fontSize:11,color:"#334155",fontFamily:"monospace"}}>Internal · Feb 2026 data</p>
+        </div>
+        <div style={{padding:"0 8px",flex:1,overflowY:"auto"}}>
+          {Object.entries(QUICK_PROMPTS).map(([cat,prompts])=>(
+            <div key={cat} style={{marginBottom:4}}>
+              <button onClick={()=>setActiveCategory(activeCategory===cat?null:cat)}
+                style={{width:"100%",textAlign:"left",background:activeCategory===cat?"rgba(99,102,241,0.1)":"transparent",border:"none",cursor:"pointer",padding:"7px 8px",borderRadius:6,color:activeCategory===cat?"#a5b4fc":"#64748b",fontSize:12,fontWeight:500}}>
+                {cat}
+              </button>
+              {activeCategory===cat && (
+                <div style={{paddingBottom:4}}>
+                  {prompts.map(p=>(
+                    <button key={p} onClick={()=>ask(p)}
+                      style={{width:"100%",textAlign:"left",background:"transparent",border:"none",cursor:"pointer",padding:"6px 8px 6px 20px",color:"#64748b",fontSize:12,lineHeight:1.4,borderRadius:6,transition:"color .15s"}}
+                      onMouseEnter={e=>e.currentTarget.style.color="#e2e8f0"}
+                      onMouseLeave={e=>e.currentTarget.style.color="#64748b"}>
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        <div style={{padding:"12px 16px",borderTop:"1px solid rgba(255,255,255,0.05)"}}>
+          <div style={{fontSize:11,color:"#334155",fontFamily:"monospace"}}>
+            <div style={{marginBottom:3}}>● 3 data sources active</div>
+            <div>● Marketing · Web · Sales</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main */}
+      <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+        <div style={{padding:"14px 24px",borderBottom:"1px solid rgba(255,255,255,0.06)",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
+          <div>
+            <h1 style={{margin:0,fontSize:15,fontWeight:600,color:"#f1f5f9"}}>Analytics Assistant</h1>
+            <p style={{margin:0,fontSize:12,color:"#475569"}}>Ask anything about your data</p>
+          </div>
+          <div style={{display:"flex",gap:6}}>
+            {["Campaigns","Website","Pipeline"].map(tag=>(
+              <span key={tag} style={{padding:"3px 10px",background:"rgba(0,212,170,0.08)",border:"1px solid rgba(0,212,170,0.2)",borderRadius:20,fontSize:11,color:"#00d4aa",fontFamily:"monospace"}}>{tag}</span>
+            ))}
+          </div>
+        </div>
+
+        <div style={{flex:1,overflowY:"auto",padding:"22px 24px 0"}}>
+          {messages.map((msg,i)=>(
+            msg.role==="user" ? (
+              <div key={i} style={{display:"flex",justifyContent:"flex-end",marginBottom:20,animation:"fadein 0.2s ease"}}>
+                <div style={{maxWidth:"70%",background:"rgba(99,102,241,0.15)",border:"1px solid rgba(99,102,241,0.25)",borderRadius:"16px 16px 4px 16px",padding:"10px 16px",color:"#c7d2fe",fontSize:14,lineHeight:1.5}}>
+                  {msg.content}
+                </div>
+              </div>
+            ) : <AssistantMessage key={i} msg={msg}/>
+          ))}
+          {loading && (
+            <div style={{display:"flex",gap:12,marginBottom:24}}>
+              <div style={{width:30,height:30,borderRadius:"50%",background:"linear-gradient(135deg,#00d4aa,#6366f1)",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13}}>✦</div>
+              <div style={{display:"flex",alignItems:"center",gap:6,paddingTop:6}}>
+                {[0,1,2].map(i=><div key={i} style={{width:7,height:7,borderRadius:"50%",background:"#00d4aa",animation:"pulse 1.2s ease-in-out infinite",animationDelay:`${i*.2}s`,opacity:.6}}/>)}
+              </div>
+            </div>
+          )}
+          <div ref={bottomRef}/>
+        </div>
+
+        <div style={{padding:"14px 24px 18px",flexShrink:0}}>
+          <div style={{display:"flex",gap:10,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:12,padding:"10px 14px"}}>
+            <input value={input} onChange={e=>setInput(e.target.value)}
+              onKeyDown={e=>e.key==="Enter"&&!e.shiftKey&&ask(input)}
+              placeholder="Ask anything — e.g. 'Which campaign had the best ROI?'"
+              style={{flex:1,background:"transparent",border:"none",outline:"none",color:"#e2e8f0",fontSize:14,caretColor:"#00d4aa",fontFamily:"inherit"}}/>
+            <button onClick={()=>ask(input)} disabled={!input.trim()||loading}
+              style={{background:input.trim()&&!loading?"linear-gradient(135deg,#00d4aa,#6366f1)":"rgba(255,255,255,0.06)",border:"none",cursor:input.trim()&&!loading?"pointer":"default",borderRadius:8,padding:"6px 14px",color:"#fff",fontSize:13,fontWeight:500,transition:"all .2s"}}>
+              Ask →
+            </button>
+          </div>
+          <p style={{margin:"7px 0 0",fontSize:11,color:"#334155",textAlign:"center"}}>Sample data loaded · Feb 2026 · Marketing, Website & Sales</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
